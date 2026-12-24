@@ -149,16 +149,19 @@ export class Donnees {
     const faits = this.faits(nom), memes = faits.filter(f => f.seance.seanceID == seanceID)
     const derniere = memes.findLast(f => f.exercice.occurrence == occurrence)
     const defaut = nom == prevu.nom ? prevu.reglageDefaut : null
-    const r = reglage(choisi ?? defaut ?? (derniere ?? memes.at(-1) ?? faits.at(-1))?.exercice ?? { marque: this.fiches[nom]?.marqueHabituelle })
+    const depart = reglage(defaut ?? (derniere ?? memes.at(-1) ?? faits.at(-1))?.exercice ?? { marque: this.fiches[nom]?.marqueHabituelle })
+    const r = choisi ? reglage(choisi) : depart
     const siens = faits.filter(f => cleReglage(f.exercice) == cleReglage(r)), siennes = siens.filter(f => f.seance.seanceID == seanceID)
     const seance = siennes.at(-1)?.seance.id
     const ref = siens.find(f => f.seance.id == seance && f.exercice.occurrence == occurrence) ?? siennes.at(-1) ?? siens.at(-1)
     const livres = this.livres(nom, r), affiche = kg => livres ? enLivres(kg) : kg
+    // Première fois dans cette séance : la charge de la consigne passe devant la dernière, comme dans l'app.
+    const viser = nom == prevu.nom && !siennes.length && cleReglage(r) == cleReglage(depart)
+    const visees = prevu.series.map(s => viser ? visee(s.consigne, livres) : null), vise = prevu.series.some((s, i) => !s.decharge && visees[i] != null)
     let avant = null
     const series = prevu.series.map((s, i) => {
       const x = ref?.exercice.series.find(y => y.ordre == i)
-      const consigne = nom == prevu.nom && !livres ? /(\d+(?:,\d+)?) kg/.exec(s.consigne ?? '')?.[1] : null
-      const kg = x ? affiche(x.kg) : consigne ? lireNombre(consigne) : s.decharge ? null : avant
+      const kg = vise ? visees[i] ?? (s.decharge ? null : avant) : x ? affiche(x.kg) : s.decharge ? null : avant
       if (!s.decharge) avant = kg
       return { reps: s.reps, consigne: s.consigne ?? '', reposAvant: s.reposAvant ?? null, decharge: s.decharge ?? false,
                avant: x ? { kg: affiche(x.kg), reps: x.reps } : null, kg }
@@ -168,9 +171,36 @@ export class Donnees {
   }
 }
 
+/** « 75 lb, 2 s négative » : 75 sur une machine en livres, 34 sinon. Nil sans charge écrite. */
+export function visee(consigne, livres) {
+  const m = /(?:^|, )(\d+(?:,\d+)?) (kg|lb)(?=,|$)/.exec(consigne ?? '')
+  if (!m) return null
+  const n = lireNombre(m[1])
+  return m[2] == 'lb' ? (livres ? n : enKilos(n)) : livres ? enLivres(n) : n
+}
+
 export const reglage = e => ({ marque: e.marque ?? '', accessoire: e.accessoire ?? '', prise: e.prise ?? '', inclinaison: e.inclinaison ?? null })
 
 // MARK: Séance notée ici
+
+/**
+ * Les charges proposées pour les séries pas encore faites, selon les séries validées. Même règle que `Charge.proposee` dans l'app.
+ * `base` : la charge préremplie, ou null. `touche` : écrite à la main, on n'y touche plus. Nil : ne rien changer.
+ */
+export function charges(series) {
+  const faite = i => series[i].ok && !series[i].decharge ? lireNombre(series[i].kg) : null
+  return series.map((s, j) => {
+    if (s.ok || s.touche || s.base === undefined) return null
+    const rangs = [...series.keys()].slice(0, j)
+    if (s.decharge) {
+      const derniere = rangs.filter(i => series[i].ok).at(-1)
+      return s.base ?? (derniere == null ? null : Math.floor(lireNombre(series[derniere].kg) * 0.8))
+    }
+    if (s.reposAvant != null && j && faite(j - 1) != null) return faite(j - 1)
+    const plusLourdes = rangs.filter(i => faite(i) != null && (s.base == null || (series[i].base != null && faite(i) > series[i].base + 0.04 && s.base >= series[i].base))).map(faite)
+    return plusLourdes.length ? Math.max(s.base ?? 0, ...plusLourdes) : s.base
+  })
+}
 
 /** Le repos après une série validée, en secondes. Nil s'il n'y en a pas : dernière série, décharge, ou superset à enchaîner. */
 export function repos(exercices, e, j) {

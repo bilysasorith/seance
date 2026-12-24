@@ -1,6 +1,6 @@
 // Les écrans. Tout ce qui vient des données passe par `e()` avant d'entrer dans la page.
 import * as S from './synchro.js'
-import { Donnees, enMs, cleReglage, libelle, lireNombre, repos, enregistrer } from './calculs.js'
+import { Donnees, enMs, cleReglage, charges, libelle, lireNombre, repos, enregistrer } from './calculs.js'
 import { CORPS, FACE, DOS, CIEL } from './dessins.js'
 
 const $ = id => document.getElementById(id), racine = $('r'), N = '\u00A0'
@@ -171,7 +171,7 @@ function preparer(prevu, occurrence, seanceID, nom = prevu.nom, choisi) {
   const p = d.preparer(nom, prevu, occurrence, seanceID, choisi)
   return {
     ...p, id: uuid(), prevu, occurrence, superset: prevu.superset ?? null,
-    series: p.series.map(s => ({ id: uuid(), kg: texte(s.kg), reps: String(s.reps), demandees: s.reps, consigne: s.consigne, reposAvant: s.reposAvant, decharge: s.decharge, avant: s.avant, ok: false, faitLe: 0 }))
+    series: p.series.map(s => ({ id: uuid(), kg: texte(s.kg), base: s.kg, reps: String(s.reps), demandees: s.reps, consigne: s.consigne, reposAvant: s.reposAvant, decharge: s.decharge, avant: s.avant, ok: false, faitLe: 0 }))
   }
 }
 
@@ -221,15 +221,17 @@ function carte(x, i) {
       <button class="v" data-ok="${i},${j}" aria-label="${s.ok ? 'Dévalider' : 'Valider'} la série ${j + 1}">${s.ok ? '✓' : j == active ? 'OK' : ''}</button></div>`).join('')}<div class="fin"></div></div>`
 }
 
+/** Reporte les charges validées sur les séries à venir. Une séance commencée avant cette règle n'a pas de `base` : elle ne change pas. */
+const reporter = x => charges(x.series).forEach((kg, j) => { const s = x.series[j]; if (!s.ok && !s.touche && s.base !== undefined) s.kg = texte(kg) })
+
 const repsValides = t => /^\d{1,3}$/.test(t.trim()) && Number(t) > 0
 
 function valider(i, j) {
   const c = S.enCours, x = c.exercices[i], s = x.series[j]
-  if (s.ok) { s.ok = false; v.fin = 0 } else {
+  if (s.ok) { Object.assign(s, { ok: false, touche: true }); v.fin = 0 } else {
     const champ = lireNombre(s.kg) == null ? 'kg' : !repsValides(s.reps) ? 'reps' : null
     if (champ) { document.querySelector(`[data-${champ}="${i},${j}"]`)?.focus(); return false }
     Object.assign(s, { ok: true, faitLe: Date.now(), kg: texte(lireNombre(s.kg)), reps: String(Number(s.reps)) })
-    for (const y of x.series.slice(j + 1)) if (y.kg == '' && !y.decharge) y.kg = s.kg
     const r = repos(c.exercices, i, j)
     v.fin = r ? Date.now() + r * 1000 : 0
     // En superset, on enchaîne ; sinon la carte finie laisse la place à la suivante.
@@ -237,6 +239,7 @@ function valider(i, j) {
     if (partenaire >= 0) v.ouvert = partenaire
     else if (x.series.every(y => y.ok)) v.ouvert = c.exercices.findIndex(y => y.series.some(z => !z.ok))
   }
+  reporter(x)
   return garderTout()
 }
 
@@ -349,7 +352,9 @@ document.addEventListener('input', ev => {
   if (t.id == 'q') { v.cherche = t.value; $('li').innerHTML = liste(); return }
   for (const champ of ['kg', 'reps']) if (t.dataset[champ]) {
     const [i, j] = t.dataset[champ].split(',').map(Number)
-    S.enCours.exercices[i].series[j][champ] = t.value
+    const s = S.enCours.exercices[i].series[j]
+    s[champ] = t.value
+    if (champ == 'kg') s.touche = t.value.trim() != ''
     garderTout()
   }
 })
@@ -366,7 +371,14 @@ document.addEventListener('change', ev => {
   // Une série déjà validée, corrigée : une valeur impossible la dévalide.
   for (const champ of ['kg', 'reps']) if (t.dataset[champ]) {
     const [i, j] = t.dataset[champ].split(',').map(Number), s = c.exercices[i].series[j]
-    if (s.ok) { s.ok = lireNombre(s.kg) != null && repsValides(s.reps); garderTout(); if (!s.ok) rendre() }
+    if (s.ok) {
+      s.ok = lireNombre(s.kg) != null && repsValides(s.reps)
+      reporter(c.exercices[i])
+      garderTout()
+      // Tout redessiner ici avalerait l'appui sur « OK » qui a fermé le clavier.
+      if (!s.ok) rendre()
+      else c.exercices[i].series.forEach((y, k) => { const champ = document.querySelector(`[data-kg="${i},${k}"]`); if (champ && k != j) champ.value = y.kg })
+    }
   }
 })
 document.addEventListener('focusin', ev => { if (ev.target.matches('.se input')) ev.target.select() })
