@@ -264,8 +264,8 @@ function terminer() {
 // MARK: La page
 
 function connexion() {
-  if (!S.configure) return '<div class="cx"><h1 class="big">Séance</h1><p class="so" style="font-size:16px;margin-top:6px">Le site n’est pas encore relié à sa base.</p></div>'
-  return `<form class="cx" id="cn"><h1 class="big">Séance</h1><p class="so" style="font-size:16px;margin-top:6px">Connecte-toi pour voir tes séances. Rien n’est visible sans ton compte.</p>
+  if (!S.configure) return '<div class="cx"><h1 class="big">Peak</h1><p class="so" style="font-size:16px;margin-top:6px">Le site n’est pas encore relié à sa base.</p></div>'
+  return `<form class="cx" id="cn"><h1 class="big">Peak</h1><p class="so" style="font-size:16px;margin-top:6px">Connecte-toi pour voir tes séances. Rien n’est visible sans ton compte.</p>
     <label for="em">Adresse mail</label><input id="em" type="email" autocomplete="username" required><label for="mp">Mot de passe</label><input id="mp" type="password" autocomplete="current-password" required>
     <button class="cta">Se connecter</button><p class="err" id="er" role="alert"></p><p class="so" style="font-size:14.5px">Tu restes connecté sur cet appareil.</p>${S.connu() ? '<button type="button" class="li" data-page="progression">Continuer sans se connecter</button>' : ''}</form>`
 }
@@ -280,7 +280,7 @@ function rendre() {
   courbeLue = null
   const x = { progression, exercices, seances, poids, noter }[v.page](), n = v.page == 'noter', ici = p => p == v.page ? 'aria-current="page"' : ''
   racine.innerHTML = `<div class="${n ? 'nt' : ''}"><header class="ciel">${CIEL}<div class="in"><div class="haut">${n ? '<b><button data-page="progression" style="min-height:44px">‹ Quitter</button></b>'
-    : `<b>Séance</b><nav class="on" aria-label="Pages">${PAGES.map(([p, mot]) => `<button data-page="${p}" ${ici(p)}>${mot}</button>`).join('')}</nav><button class="cta" data-page="noter">${S.enCours ? 'Reprendre la séance' : 'Noter une séance'}</button>`}</div>
+    : `<b>Peak</b><nav class="on" aria-label="Pages">${PAGES.map(([p, mot]) => `<button data-page="${p}" ${ici(p)}>${mot}</button>`).join('')}</nav><button class="cta" data-page="noter">${S.enCours ? 'Reprendre la séance' : 'Noter une séance'}</button>`}</div>
     <div class="tit"><h1 class="big">${e(x.h)}</h1>${x.p ? `<p>${e(x.p)}</p>` : ''}</div></div></header>
     <main class="in">${S.etat.mot == 'reconnexion' ? '<div class="av"><span>Ta connexion a expiré. Tes séances sont gardées sur cet appareil, mais ne partent plus.</span><button class="li" data-connexion>Se reconnecter</button></div>' : ''}${x.c}${n ? '' : pied()}</main>
     ${n ? '' : `<nav class="bas" aria-label="Pages">${PAGES.map(([p, mot]) => `<button data-page="${p}" ${ici(p)}>${mot}</button>`).join('')}</nav>`}</div>`
