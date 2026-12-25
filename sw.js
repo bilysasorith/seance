@@ -1,5 +1,5 @@
 // Garde les fichiers du site pour l'ouvrir sans réseau. Jamais les données : elles sont dans synchro.js.
-const CACHE = 'seance-3'
+const CACHE = 'seance-4'
 const FICHIERS = ['./', 'index.html', 'style.css', 'app.js', 'calculs.js', 'synchro.js', 'dessins.js', 'config.js', 'manifest.webmanifest', 'icone-180.png']
 
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FICHIERS.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())))

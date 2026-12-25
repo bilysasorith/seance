@@ -216,12 +216,13 @@ export function repos(exercices, e, j) {
 export function enregistrer(c, maintenant) {
   const faites = c.exercices.flatMap(x => x.series.filter(s => s.ok))
   if (!faites.length) return null
-  const t = enSecondes(maintenant), derniere = Math.max(...faites.map(s => s.faitLe))
-  // « Terminer » oublié : la durée s'arrête à la dernière série.
-  const fin = maintenant - derniere > 30 * 60e3 ? derniere : maintenant
+  const t = enSecondes(maintenant)
+  // Comme dans l'app : une pause de plus d'une heure ne compte pas, « Terminer » oublié non plus.
+  const moments = [c.debut, ...faites.map(s => s.faitLe).filter(x => x > c.debut && x < maintenant), maintenant].sort((a, b) => a - b)
+  const duree = moments.slice(1).map((x, i) => x - moments[i]).filter(x => x > 0 && x <= 3600e3).reduce((a, x) => a + x, 0)
   return {
     id: c.id, seanceID: c.seanceID, titre: c.nom, muscles: c.muscles, debut: enSecondes(c.debut),
-    dureeSecondes: Math.max(0, Math.round((fin - c.debut) / 1000)), modifieLe: t,
+    dureeSecondes: Math.floor(duree / 1000), modifieLe: t,
     exercices: c.exercices.map((x, ordre) => ({ x, ordre })).filter(({ x }) => x.series.some(s => s.ok)).map(({ x, ordre }) => ({
       id: x.id, nom: x.nom, ordre, occurrence: x.occurrence, ...(x.superset ? { superset: x.superset } : {}),
       marque: x.reglage.marque, accessoire: x.reglage.accessoire, prise: x.reglage.prise,
